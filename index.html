@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Castle Lookup</title>
+<style>
+:root{--bg:#000000;--fg:#ffffff;--mut:#888888}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.mut{color:var(--mut)}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:env(safe-area-inset-top)}
+.bar{display:flex;align-items:center;justify-content:space-between;height:56px}
+.brand{font-weight:700;letter-spacing:-.01em;font-size:18px}
+.me{display:flex;align-items:center;gap:10px}
+.menu{position:absolute;right:16px;top:calc(52px + env(safe-area-inset-top));background:var(--bg);border:1px solid var(--mut);border-radius:12px;padding:14px;min-width:230px;z-index:9}
+.menu .row{display:block;width:100%;text-align:left;padding:8px 0}
+.menu .uid{word-break:break-all;font-size:13px}
+
+.av{position:relative;flex:none;border-radius:50%;background:var(--mut)}
+.av img.p{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.av img.f{position:absolute;inset:-6%;width:112%;height:112%;object-fit:contain;pointer-events:none}
+
+h1{font-size:28px;line-height:1.15;margin:0;letter-spacing:-.02em}
+.field{width:100%;background:none;border:1px solid var(--mut);border-radius:12px;padding:14px 16px;margin-top:12px}
+.field::placeholder{color:var(--mut)}
+.btn{display:block;width:100%;margin-top:16px;padding:14px;border-radius:12px;background:var(--fg);color:var(--bg);font-weight:700;text-align:center}
+.btn[disabled]{opacity:.5}
+.err{margin-top:14px;border:1px solid var(--fg);border-radius:12px;padding:10px 14px}
+
+.login{padding-top:12vh}
+.login p{margin:10px 0 18px}
+
+.search{display:flex;align-items:center;gap:10px;border:1px solid var(--mut);border-radius:14px;padding:0 14px;margin:6px 0 10px}
+.search input{flex:1;background:none;border:0;padding:14px 0;outline:0}
+.search input::placeholder{color:var(--mut)}
+.search:focus-within{border-color:var(--fg)}
+.list a,.list .item{display:flex;align-items:center;gap:14px;padding:10px 0}
+.list .name{font-weight:600;display:flex;align-items:center;gap:6px;min-width:0}
+.list .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{height:16px;width:auto}
+.empty{padding:28px 0;color:var(--mut)}
+
+.back{display:inline-flex;align-items:center;gap:6px;color:var(--mut);padding:6px 0 14px}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 0 18px}
+.hero .uname{display:flex;align-items:center;gap:8px;font-size:26px;font-weight:700;letter-spacing:-.02em;margin-top:18px;word-break:break-word}
+.hero .uname img{height:22px}
+.copy{margin-top:4px;font-size:13px;color:var(--mut);word-break:break-all}
+.copy:active{color:var(--fg)}
+.about{margin:14px 0 0;white-space:pre-wrap;word-break:break-word}
+.site{margin-top:8px;color:var(--mut);text-decoration:underline;word-break:break-all}
+.stats{display:flex;justify-content:center;gap:28px;margin-top:20px}
+.stats button,.stats div{text-align:center}
+.stats b{display:block;font-size:20px}
+.stats small{color:var(--mut)}
+
+.tabs{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--mut);margin:14px -16px 16px;padding:0 16px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{padding:12px 0;color:var(--mut);white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--fg);font-weight:600}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px}
+.deck .pv{display:block;width:100%;aspect-ratio:5/7;border-radius:10px;background:var(--mut);object-fit:cover;overflow:hidden}
+.deck .pv.none{display:flex;align-items:center;justify-content:center;color:var(--bg);font-weight:700}
+.deck .t{margin-top:8px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.deck .m{font-size:13px;color:var(--mut)}
+.deck:active .pv{opacity:.7}
+.sentinel{height:1px}
+.loading{padding:20px 0;text-align:center;color:var(--mut)}
+
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin-top:4px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;word-break:break-word}
+.pass{display:flex;gap:14px;padding:10px 0}
+.pass img{width:64px;height:64px;border-radius:10px;object-fit:cover;background:var(--mut)}
+@media (prefers-reduced-motion:no-preference){.deck .pv{transition:opacity .15s}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="bar"><a class="brand" href="#/">Castle Lookup</a><div class="me" id="me"></div></div></div></header>
+<main class="wrap" id="app"></main>
+
+<script>
+"use strict";
+const API = "https://api.castle.xyz/graphql";
+const KEY = "castle-lookup-session";
+const $app = document.getElementById("app");
+const $me = document.getElementById("me");
+
+/* ---------- helpers ---------- */
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "text") el.textContent = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(c));
+  return el;
+}
+const fmt = n => n == null ? "–" : new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);
+const fmtDate = s => { const d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }); };
+const clear = el => { while (el.firstChild) el.removeChild(el.firstChild); };
+function img(src, cls, alt = "") { return h("img", { src, class: cls, alt, loading: "lazy", referrerpolicy: "no-referrer" }); }
+
+function avatar(photoUrl, frameUrl, size) {
+  const a = h("div", { class: "av", style: `width:${size}px;height:${size}px` });
+  if (photoUrl) a.append(img(photoUrl, "p"));
+  if (frameUrl) a.append(img(frameUrl, "f"));
+  return a;
+}
+
+/* ---------- session ---------- */
+let session = null;
+try { session = JSON.parse(localStorage.getItem(KEY) || "null"); } catch {}
+const saveSession = () => { try { session ? localStorage.setItem(KEY, JSON.stringify(session)) : localStorage.removeItem(KEY); } catch {} };
+
+/* ---------- GraphQL ---------- */
+// Castle's auth header name isn't in the dump, so probe candidates and remember the one that works.
+const AUTH_HEADERS = [t => ({ "X-Auth-Token": t }), t => ({ "X-Authorization": t }), t => ({ "Authorization": t }), t => ({ "Authorization": "Bearer " + t })];
+let authIdx = 0;
+const AUTH_RE = /logged in|not authenticated|unauthenticated|invalid token/i;
+async function post(query, variables, token, idx) {
+  const hd = { "Content-Type": "application/json", ...(token ? AUTH_HEADERS[idx](token) : {}) };
+  const res = await fetch(API, { method: "POST", headers: hd, body: JSON.stringify({ query, variables }) });
+  try { return await res.json(); } catch { throw new Error("Bad response (HTTP " + res.status + ")"); }
+}
+const authFailed = j => (j.errors || []).some(e => AUTH_RE.test(e.message || "")) && (!j.data || Object.values(j.data).every(v => v == null));
+// returns {data, errors}; throws only on network/HTTP failure
+async function gql(query, variables = {}, { auth = true } = {}) {
+  const token = auth && session ? session.token : null;
+  if (!token) return post(query, variables, null, 0);
+  let lastJson, lastErr;
+  for (let i = 0; i < AUTH_HEADERS.length; i++) {
+    const idx = (authIdx + i) % AUTH_HEADERS.length;
+    try {
+      const j = await post(query, variables, token, idx);
+      if (!authFailed(j)) { authIdx = idx; return j; }
+      lastJson = j;
+    } catch (e) { lastErr = e; }
+  }
+  if (lastJson) return lastJson;
+  throw lastErr;
+}
+const errText = j => (j.errors || []).map(e => e.message).join("; ") || "Unknown error";
+async function gqlOk(query, variables, opts) {
+  const j = await gql(query, variables, opts);
+  if (j.errors && !j.data) throw new Error(errText(j));
+  if (j.errors && j.data && Object.values(j.data).every(v => v == null)) throw new Error(errText(j));
+  return j.data;
+}
+
+/* schema introspection (cached); null if the server disallows it */
+const typeCache = {};
+async function typeInfo(name) {
+  if (name in typeCache) return typeCache[name];
+  let r = null;
+  try {
+    const j = await gql(`query($n:String!){__type(name:$n){fields{name args{name} type{kind name ofType{kind name ofType{kind name ofType{kind name}}}}}}}`, { n: name });
+    r = j.data && j.data.__type ? j.data.__type.fields : null;
+  } catch {}
+  return (typeCache[name] = r);
+}
+const unwrap = t => { while (t && (t.kind === "NON_NULL" || t.kind === "LIST") && t.ofType) t = t.ofType; return t || {}; };
+const isLeaf = t => t.kind === "SCALAR" || t.kind === "ENUM";
+// selection parts for a type: scalars, plus one level of scalar sub-fields for object fields
+async function selectionParts(typeName, skip) {
+  const fields = await typeInfo(typeName);
+  if (!fields) return null;
+  const parts = [];
+  for (const f of fields) {
+    if ((skip && skip.has(f.name)) || f.args.length) continue;
+    const t = unwrap(f.type);
+    if (isLeaf(t)) parts.push(f.name);
+    else if (t.kind === "OBJECT") {
+      const sub = await typeInfo(t.name);
+      const sc = (sub || []).filter(x => !x.args.length && isLeaf(unwrap(x.type))).map(x => x.name);
+      if (sc.length) parts.push(`${f.name}{${sc.join(" ")}}`);
+    }
+  }
+  return parts;
+}
+// readable text from any value (objects, arrays, ISO dates)
+function flat(v) {
+  if (v == null) return "";
+  if (Array.isArray(v)) return v.map(flat).filter(Boolean).join(", ");
+  if (typeof v === "object") {
+    const e = Object.entries(v).filter(([k, x]) => k !== "__typename" && x != null && x !== "");
+    if (e.length === 1) return flat(e[0][1]);
+    return e.map(([k, x]) => k + ": " + flat(x)).join(", ");
+  }
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v)) return fmtDate(v);
+  return String(v);
+}
+const pretty = n => { const t = n.replace(/([A-Z])/g, " $1").replace(/_/g, " ").toLowerCase().trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+
+/* ---------- auth ---------- */
+async function signIn(who, password) {
+  const r1 = await gqlOk(`query($w:String!){userForLoginInput(who:$w){userId}}`, { w: who }, { auth: false });
+  const userId = r1.userForLoginInput && r1.userForLoginInput.userId;
+  if (!userId) throw new Error("No account found for that username or email.");
+  const j = await gql(`mutation SignIn($userId:ID!,$password:String!){login(userId:$userId,password:$password){userId token}}`, { userId, password }, { auth: false });
+  const lg = j.data && j.data.login;
+  if (!lg || !lg.token) throw new Error(j.errors ? errText(j) : "Sign in failed.");
+  session = { token: lg.token, userId: lg.userId, username: who, photo: null };
+  try {
+    const m = await gqlOk(`query{me{userId username photo{smallAvatarUrl}}}`);
+    if (m.me) session = { token: lg.token, userId: m.me.userId, username: m.me.username, photo: m.me.photo && m.me.photo.smallAvatarUrl };
+  } catch {}
+  saveSession();
+}
+let flash = "";
+function signOut(msg) { session = null; saveSession(); flash = msg || ""; resetSearch(); route(); }
+
+/* ---------- header ---------- */
+let menuOpen = false;
+function renderMe() {
+  clear($me);
+  document.getElementById("menu")?.remove();
+  if (!session) return;
+  const btn = h("button", { class: "me", "aria-label": "Account menu", "aria-expanded": String(menuOpen), onclick: e => { e.stopPropagation(); menuOpen = !menuOpen; renderMe(); } },
+    h("span", { class: "mut", text: session.username }), avatar(session.photo, null, 34));
+  $me.append(btn);
+  if (menuOpen) {
+    document.querySelector("header .wrap").append(h("div", { class: "menu", id: "menu", onclick: e => e.stopPropagation() },
+      h("div", { style: "font-weight:700" }, session.username),
+      h("div", { class: "uid mut" }, session.userId),
+      h("a", { class: "row", href: "#/u/" + session.userId, onclick: () => { menuOpen = false; renderMe(); } }, "My profile"),
+      h("button", { class: "row", onclick: () => { menuOpen = false; signOut(); } }, "Sign out")));
+  }
+}
+document.addEventListener("click", () => { if (menuOpen) { menuOpen = false; renderMe(); } });
+
+/* ---------- views ---------- */
+function viewLogin() {
+  clear($app);
+  const who = h("input", { class: "field", placeholder: "Username or email", autocomplete: "username", autocapitalize: "none", spellcheck: "false" });
+  const pw = h("input", { class: "field", type: "password", placeholder: "Password", autocomplete: "current-password" });
+  const btn = h("button", { class: "btn", type: "submit" }, "Sign in");
+  const msg = h("div");
+  const form = h("form", { onsubmit: async e => {
+    e.preventDefault();
+    clear(msg);
+    if (!who.value.trim() || !pw.value) return;
+    btn.disabled = true; btn.textContent = "Signing in…";
+    try { await signIn(who.value.trim(), pw.value); pw.value = ""; route(); }
+    catch (er) { msg.append(h("div", { class: "err", text: er.message })); btn.disabled = false; btn.textContent = "Sign in"; }
+  } }, who, pw, btn, msg);
+  $app.append(h("div", { class: "login" },
+    h("h1", {}, "Look up any public Castle account"),
+    h("p", { class: "mut" }, "Sign in with your Castle account. Read only. Your password is sent only to api.castle.xyz and is never stored; only the session token stays on this device."),
+    flash ? h("div", { class: "err", text: flash }) : null, form));
+  flash = "";
+}
+
+let sq = "", sres = null, sTimer = 0, sSeq = 0;
+function resetSearch() { sq = ""; sres = null; }
+function viewSearch() {
+  clear($app);
+  const out = h("div", { class: "list" });
+  const input = h("input", { type: "search", placeholder: "Search accounts", value: sq, autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "Search accounts" });
+  $app.append(h("div", { class: "search" }, input), out);
+  const draw = () => {
+    clear(out);
+    if (sres === "loading") out.append(h("div", { class: "loading" }, "Searching…"));
+    else if (sres && sres.error) out.append(h("div", { class: "err", text: sres.error }));
+    else if (sres && !sres.length) out.append(h("div", { class: "empty" }, "No accounts found."));
+    else if (sres) for (const u of sres) out.append(userRow(u));
+    else out.append(h("div", { class: "empty" }, "Type a username."));
+  };
+  const run = async q => {
+    const my = ++sSeq;
+    sres = "loading"; draw();
+    try {
+      const d = await gqlOk(`query($t:String!){exploreSearch(text:$t){users{userId username usernameBadge{smallBadgeUrl} photo{smallAvatarUrl} photoFrame{smallFrameUrl}}}}`, { t: q });
+      if (my !== sSeq) return;
+      sres = (d.exploreSearch && d.exploreSearch.users) || [];
+    } catch (e) { if (my !== sSeq) return; sres = { error: e.message }; }
+    draw();
+  };
+  input.addEventListener("input", () => {
+    sq = input.value.trim(); clearTimeout(sTimer);
+    if (!sq) { sSeq++; sres = null; draw(); return; }
+    sTimer = setTimeout(() => run(sq), 350);
+  });
+  draw();
+  if (!sres) input.focus();
+}
+function userRow(u) {
+  return h("a", { href: "#/u/" + u.userId },
+    avatar(u.photo && u.photo.smallAvatarUrl, u.photoFrame && u.photoFrame.smallFrameUrl, 48),
+    h("div", { style: "min-width:0" },
+      h("div", { class: "name" }, h("span", { text: u.username }), u.usernameBadge && u.usernameBadge.smallBadgeUrl ? img(u.usernameBadge.smallBadgeUrl, "badge") : null)));
+}
+
+/* infinite scroll: fetchPage(cursor) -> {items, next, done} */
+function infinite(host, fetchPage, renderItem, emptyText) {
+  let cursor = null, busy = false, finished = false, count = 0, dead = false;
+  const sentinel = h("div", { class: "sentinel" });
+  const status = h("div", { class: "loading" });
+  host.append(status, sentinel);
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) load(); }, { rootMargin: "700px" });
+  async function load() {
+    if (busy || finished || dead || !host.isConnected) return;
+    busy = true; status.textContent = "Loading…";
+    try {
+      const r = await fetchPage(cursor);
+      for (const it of r.items) { host.insertBefore(renderItem(it), status); count++; }
+      cursor = r.next; if (r.done) finished = true;
+      status.textContent = finished ? (count ? "" : emptyText) : "";
+    } catch (e) { status.textContent = "Couldn't load: " + e.message; finished = true; }
+    busy = false;
+    if (!finished) { io.unobserve(sentinel); io.observe(sentinel); }
+  }
+  io.observe(sentinel);
+  return () => { dead = true; io.disconnect(); };
+}
+
+/* ---------- profile ---------- */
+let stopTab = null;
+const EXTRA = ["followingCount", "about", "websiteUrl", "connections", "isBlocked", "isAnonymous", "createdTime"];
+
+async function viewProfile(id) {
+  clear($app); stopTab?.(); stopTab = null;
+  $app.append(h("a", { class: "back", href: "#/" }, "← Search"), h("div", { class: "loading" }, "Loading…"));
+  let core;
+  try {
+    const d = await gqlOk(`query($id:ID!){user(userId:$id){userId username usernameStyle{color} photo{url} photoFrame{largeFrameUrl} usernameBadge{url} followersCount publicDecksCount}}`, { id });
+    core = d.user;
+    if (!core) throw new Error("Account not found.");
+  } catch (e) { clear($app); $app.append(h("a", { class: "back", href: "#/" }, "← Search"), h("div", { class: "err", text: e.message })); return; }
+  if (location.hash !== "#/u/" + id) return;
+
+  // extra fields: discover everything readable on User via introspection, fall back to a guess list
+  const extras = {};
+  const SKIP_USER = new Set(["userId", "username", "usernameStyle", "photo", "photoFrame", "usernameBadge", "followersCount", "publicDecksCount", "token", "email", "phoneNumber", "birthday", "parentEmail", "childName"]);
+  let parts = await selectionParts("User", SKIP_USER);
+  if (!parts) parts = EXTRA;
+  const keyOf = p => p.split("{")[0];
+  try {
+    const j = await gql(`query($id:ID!){user(userId:$id){${parts.join(" ")}}}`, { id });
+    if (j.data && j.data.user) Object.assign(extras, j.data.user);
+    else throw 0;
+  } catch {
+    await Promise.all(parts.map(async p => {
+      try { const j = await gql(`query($id:ID!){user(userId:$id){${p}}}`, { id }); if (j.data && j.data.user) Object.assign(extras, j.data.user); } catch {}
+    }));
+  }
+  for (const k of Object.keys(extras)) if (extras[k] == null || extras[k] === "" || k === "__typename" || k === "id") delete extras[k];
+  if (location.hash !== "#/u/" + id) return;
+
+  clear($app);
+  const uid = h("button", { class: "copy", title: "Copy user ID", onclick: async () => { try { await navigator.clipboard.writeText(core.userId); uid.textContent = "Copied"; setTimeout(() => uid.textContent = core.userId, 1200); } catch {} } }, core.userId);
+  const stat = (n, label, tab) => h(tab ? "button" : "div", tab ? { onclick: () => selectTab(tab) } : {}, h("b", {}, fmt(n)), h("small", {}, label));
+  const hero = h("div", { class: "hero" },
+    avatar(core.photo && core.photo.url, core.photoFrame && core.photoFrame.largeFrameUrl, 120),
+    h("div", { class: "uname" }, h("span", { text: core.username }), core.usernameBadge && core.usernameBadge.url ? img(core.usernameBadge.url, "") : null),
+    uid,
+    flat(extras.about) ? h("p", { class: "about", text: flat(extras.about) }) : null,
+    flat(extras.websiteUrl) ? h("a", { class: "site", href: /^https?:\/\//i.test(flat(extras.websiteUrl)) ? flat(extras.websiteUrl) : "https://" + flat(extras.websiteUrl), target: "_blank", rel: "noopener noreferrer", text: flat(extras.websiteUrl) }) : null,
+    h("div", { class: "stats" },
+      stat(core.followersCount, "followers", "followers"),
+      extras.followingCount != null && typeof extras.followingCount === "number" ? stat(extras.followingCount, "following", "following") : null,
+      stat(core.publicDecksCount, "decks", "decks")));
+
+  // details
+  const kv = h("dl", { class: "kv" });
+  const rows = [["User ID", core.userId]];
+  if (core.usernameStyle && core.usernameStyle.color) rows.push(["Name color", core.usernameStyle.color]);
+  for (const k of Object.keys(extras)) {
+    if (["about", "websiteUrl", "followingCount"].includes(k)) continue;
+    const v = flat(extras[k]);
+    if (v) rows.push([pretty(k), v]);
+  }
+  for (const [k, v] of rows) kv.append(h("dt", {}, k), h("dd", {}, v));
+
+  const tabDefs = [["decks", "Decks"], ["followers", "Followers"], ["following", "Following"], ["playlists", "Playlists"], ["passes", "Passes"], ["details", "Details"]];
+  const tabBar = h("div", { class: "tabs", role: "tablist" });
+  const panel = h("div");
+  $app.append(h("a", { class: "back", href: "#/" }, "← Search"), hero, tabBar, panel);
+
+  function selectTab(t) {
+    stopTab?.(); stopTab = null; clear(panel);
+    for (const b of tabBar.children) b.setAttribute("aria-selected", String(b.dataset.t === t));
+    if (t === "decks") { const g = h("div", { class: "grid" }); panel.append(g); stopTab = infinite(g, c => fetchDecks(id, c), deckCard, "No public decks."); }
+    else if (t === "followers" || t === "following") { const l = h("div", { class: "list" }); panel.append(l); stopTab = infinite(l, c => fetchConnections(id, t, c), userRow, t === "followers" ? "No followers." : "Not following anyone."); }
+    else if (t === "playlists") { const l = h("div", { class: "list" }); panel.append(l); stopTab = infinite(l, c => fetchPlaylists(id, c), playlistRow, "No public playlists."); }
+    else if (t === "passes") { const l = h("div"); panel.append(l); stopTab = infinite(l, c => fetchPasses(id, c), passRow, "No passes."); }
+    else panel.append(kv);
+    if (t !== "decks") window.scrollTo({ top: Math.min(window.scrollY, tabBar.offsetTop), behavior: "instant" });
+  }
+  for (const [t, label] of tabDefs) tabBar.append(h("button", { role: "tab", "data-t": t, onclick: () => selectTab(t) }, label));
+  selectTab("decks");
+}
+
+/* ---------- fetchers ---------- */
+const DECK_PAGE = 12;
+const seenDecks = new Set();
+async function fetchDecks(id, cursor) {
+  if (!cursor) seenDecks.clear();
+  const d = await gqlOk(`query($id:ID!,$filter:DeckListFilter,$before:Datetime){decksForUser(userId:$id,limit:${DECK_PAGE},filter:$filter,lastModifiedBefore:$before){deckId parentDeckId title lastModified playCount reactions{count} initialCard{cardId backgroundImage{url}}}}`, { id, filter: "public", before: cursor });
+  const list = d.decksForUser || [];
+  const items = list.filter(x => !seenDecks.has(x.deckId));
+  items.forEach(x => seenDecks.add(x.deckId));
+  const last = list[list.length - 1];
+  return { items, next: last ? last.lastModified : null, done: list.length < DECK_PAGE || !items.length };
+}
+function deckCard(d) {
+  const url = d.initialCard && d.initialCard.backgroundImage && d.initialCard.backgroundImage.url;
+  const title = d.title || "Untitled";
+  const pv = url ? img(url, "pv", title) : h("div", { class: "pv none", text: title.slice(0, 1).toUpperCase() });
+  const bits = [];
+  if (d.playCount != null) bits.push(fmt(d.playCount) + " plays");
+  if (d.reactions && d.reactions.count != null) bits.push(fmt(d.reactions.count) + " reactions");
+  return h("a", { class: "deck", href: "https://castle.xyz/d/" + d.deckId, target: "_blank", rel: "noopener noreferrer" },
+    pv, h("div", { class: "t", text: title }), h("div", { class: "m", text: bits.join("   ") }), d.lastModified ? h("div", { class: "m", text: fmtDate(d.lastModified) }) : null);
+}
+
+const connType = {};
+async function fetchConnections(id, kind, token) {
+  const q = `query($id:ID!,$t:ConnectionType!,$tok:String){connections(userId:$id,connectionType:$t,limit:30,paginateToken:$tok){users{userId username usernameBadge{smallBadgeUrl} photo{smallAvatarUrl} photoFrame{smallFrameUrl}} paginateToken}}`;
+  const main = kind === "followers" ? "followedBy" : "following";
+  const tries = connType[kind] ? [connType[kind]] : [main, main.toUpperCase()];
+  let lastErr;
+  for (const t of tries) {
+    try {
+      const d = await gqlOk(q, { id, t, tok: token });
+      connType[kind] = t;
+      const c = d.connections || {};
+      return { items: c.users || [], next: c.paginateToken, done: !c.paginateToken || !(c.users || []).length };
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+
+let plFields = null;
+async function fetchPlaylists(id, token) {
+  if (!plFields) plFields = (await selectionParts("Playlist")) || ["playlistId", "title"];
+  const d = await gqlOk(`query($id:ID!,$tok:String){playlistsForUser(userId:$id,limit:30,filter:public,paginateToken:$tok,apiVersion:2){items{${plFields.join(" ")}} paginateToken}}`, { id, tok: token });
+  const p = d.playlistsForUser || {};
+  return { items: p.items || [], next: p.paginateToken, done: !p.paginateToken || !(p.items || []).length };
+}
+const playlistRow = p => {
+  const title = p.title || p.name || "Untitled playlist";
+  const desc = flat(p.description);
+  const rest = Object.entries(p).filter(([k, v]) => !["title", "name", "description", "playlistId", "id", "__typename"].includes(k) && v != null && v !== "" && typeof v !== "object").slice(0, 3).map(([k, v]) => pretty(k) + ": " + flat(v));
+  return h("div", { class: "item" }, h("div", { style: "min-width:0" },
+    h("div", { class: "name", text: title }),
+    desc ? h("div", { class: "mut", style: "font-size:14px", text: desc }) : null,
+    rest.length ? h("div", { class: "mut", style: "font-size:13px", text: rest.join("   ") }) : null,
+    p.playlistId ? h("div", { class: "mut", style: "font-size:12px;word-break:break-all", text: p.playlistId }) : null));
+};
+
+async function fetchPasses(id) {
+  const d = await gqlOk(`query($id:ID!){passesForUser(userId:$id){passId name description numOwners image{url smallerUrl}}}`, { id });
+  return { items: d.passesForUser || [], next: null, done: true };
+}
+const passRow = p => h("div", { class: "pass" },
+  p.image && (p.image.smallerUrl || p.image.url) ? img(p.image.smallerUrl || p.image.url, "") : h("div", { style: "width:64px;height:64px;border-radius:10px;background:var(--mut)" }),
+  h("div", { style: "min-width:0" }, h("div", { style: "font-weight:600", text: p.name }), p.description ? h("div", { class: "mut", style: "font-size:14px", text: p.description }) : null,
+    p.numOwners != null ? h("div", { class: "mut", style: "font-size:13px", text: fmt(p.numOwners) + " owners" }) : null));
+
+/* ---------- router ---------- */
+function route() {
+  renderMe();
+  if (!session) { stopTab?.(); stopTab = null; viewLogin(); return; }
+  const m = location.hash.match(/^#\/u\/(.+)$/);
+  if (m) viewProfile(decodeURIComponent(m[1])); else { stopTab?.(); stopTab = null; viewSearch(); }
+}
+window.addEventListener("hashchange", route);
+
+(async function boot() {
+  if (session) {
+    try { // verify stored token quietly
+      const j = await gql(`query{me{userId username photo{smallAvatarUrl}}}`);
+      if (j.data && j.data.me) { session.userId = j.data.me.userId; session.username = j.data.me.username; session.photo = j.data.me.photo && j.data.me.photo.smallAvatarUrl; saveSession(); }
+      else { session = null; saveSession(); flash = "Session expired. Sign in again."; }
+    } catch {}
+  }
+  route();
+})();
+</script>
+</body>
+</html>
