@@ -87,6 +87,7 @@ h1{font-size:28px;line-height:1.15;margin:0;letter-spacing:-.02em}
 <header><div class="wrap"><div class="bar"><a class="brand" href="#/">Castle Lookup</a><div class="me" id="me"></div></div></div></header>
 <main class="wrap" id="app"></main>
 
+<script src="auth.js"></script>
 <script>
 "use strict";
 const API = "https://api.castle.xyz/graphql";
@@ -121,35 +122,16 @@ function avatar(photoUrl, frameUrl, size) {
 
 /* ---------- session ---------- */
 let session = null;
-try { session = JSON.parse(localStorage.getItem(KEY) || "null"); } catch {}
-const saveSession = () => { try { session ? localStorage.setItem(KEY, JSON.stringify(session)) : localStorage.removeItem(KEY); } catch {} };
+const saveSession = () => {};
 
 /* ---------- GraphQL ---------- */
-// Castle's auth header name isn't in the dump, so probe candidates and remember the one that works.
-const AUTH_HEADERS = [t => ({ "X-Auth-Token": t }), t => ({ "X-Authorization": t }), t => ({ "Authorization": t }), t => ({ "Authorization": "Bearer " + t })];
-let authIdx = 0;
-const AUTH_RE = /logged in|not authenticated|unauthenticated|invalid token/i;
-async function post(query, variables, token, idx) {
-  const hd = { "Content-Type": "application/json", ...(token ? AUTH_HEADERS[idx](token) : {}) };
-  const res = await fetch(API, { method: "POST", headers: hd, body: JSON.stringify({ query, variables }) });
-  try { return await res.json(); } catch { throw new Error("Bad response (HTTP " + res.status + ")"); }
-}
-const authFailed = j => (j.errors || []).some(e => AUTH_RE.test(e.message || "")) && (!j.data || Object.values(j.data).every(v => v == null));
 // returns {data, errors}; throws only on network/HTTP failure
+// Apps may only ask for a short list of things while signed in. Public lookups outside it are retried signed out.
 async function gql(query, variables = {}, { auth = true } = {}) {
   const token = auth && session ? session.token : null;
-  if (!token) return post(query, variables, null, 0);
-  let lastJson, lastErr;
-  for (let i = 0; i < AUTH_HEADERS.length; i++) {
-    const idx = (authIdx + i) % AUTH_HEADERS.length;
-    try {
-      const j = await post(query, variables, token, idx);
-      if (!authFailed(j)) { authIdx = idx; return j; }
-      lastJson = j;
-    } catch (e) { lastErr = e; }
-  }
-  if (lastJson) return lastJson;
-  throw lastErr;
+  const j = await CT.request(query, variables, token);
+  if (token && (j.errors || []).some(e => e.extensions?.code === "APP_NOT_ALLOWED")) return CT.request(query, variables, null);
+  return j;
 }
 const errText = j => (j.errors || []).map(e => e.message).join("; ") || "Unknown error";
 async function gqlOk(query, variables, opts) {
@@ -205,22 +187,8 @@ function flat(v) {
 const pretty = n => { const t = n.replace(/([A-Z])/g, " $1").replace(/_/g, " ").toLowerCase().trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 
 /* ---------- auth ---------- */
-async function signIn(who, password) {
-  const r1 = await gqlOk(`query($w:String!){userForLoginInput(who:$w){userId}}`, { w: who }, { auth: false });
-  const userId = r1.userForLoginInput && r1.userForLoginInput.userId;
-  if (!userId) throw new Error("No account found for that username or email.");
-  const j = await gql(`mutation SignIn($userId:ID!,$password:String!){login(userId:$userId,password:$password){userId token}}`, { userId, password }, { auth: false });
-  const lg = j.data && j.data.login;
-  if (!lg || !lg.token) throw new Error(j.errors ? errText(j) : "Sign in failed.");
-  session = { token: lg.token, userId: lg.userId, username: who, photo: null };
-  try {
-    const m = await gqlOk(`query{me{userId username photo{smallAvatarUrl}}}`);
-    if (m.me) session = { token: lg.token, userId: m.me.userId, username: m.me.username, photo: m.me.photo && m.me.photo.smallAvatarUrl };
-  } catch {}
-  saveSession();
-}
 let flash = "";
-function signOut(msg) { session = null; saveSession(); flash = msg || ""; resetSearch(); route(); }
+function signOut(msg) { CT.signOut(); session = null; saveSession(); flash = msg || ""; resetSearch(); route(); }
 
 /* ---------- header ---------- */
 let menuOpen = false;
@@ -244,22 +212,16 @@ document.addEventListener("click", () => { if (menuOpen) { menuOpen = false; ren
 /* ---------- views ---------- */
 function viewLogin() {
   clear($app);
-  const who = h("input", { class: "field", placeholder: "Username or email", autocomplete: "username", autocapitalize: "none", spellcheck: "false" });
-  const pw = h("input", { class: "field", type: "password", placeholder: "Password", autocomplete: "current-password" });
-  const btn = h("button", { class: "btn", type: "submit" }, "Sign in");
-  const msg = h("div");
-  const form = h("form", { onsubmit: async e => {
-    e.preventDefault();
-    clear(msg);
-    if (!who.value.trim() || !pw.value) return;
-    btn.disabled = true; btn.textContent = "Signing in…";
-    try { await signIn(who.value.trim(), pw.value); pw.value = ""; route(); }
-    catch (er) { msg.append(h("div", { class: "err", text: er.message })); btn.disabled = false; btn.textContent = "Sign in"; }
-  } }, who, pw, btn, msg);
+  const msg = h("div", flash ? { class: "err", text: flash } : {});
+  const btn = h("button", { class: "btn", type: "button", onclick: async () => {
+    btn.disabled = true;
+    try { await CT.signIn(); }
+    catch (er) { msg.className = "err"; msg.textContent = er.message; btn.disabled = false; }
+  } }, "Sign in with Castle");
   $app.append(h("div", { class: "login" },
     h("h1", {}, "Look up any public Castle account"),
-    h("p", { class: "mut" }, "Sign in with your Castle account. Read only. Your password is sent only to api.castle.xyz and is never stored; only the session token stays on this device."),
-    flash ? h("div", { class: "err", text: flash }) : null, form));
+    h("p", { class: "mut" }, "Read only. You approve the sign-in on castle.xyz; this site never sees your password."),
+    btn, msg));
   flash = "";
 }
 
@@ -480,12 +442,17 @@ function route() {
 window.addEventListener("hashchange", route);
 
 (async function boot() {
-  if (session) {
-    try { // verify stored token quietly
-      const j = await gql(`query{me{userId username photo{smallAvatarUrl}}}`);
-      if (j.data && j.data.me) { session.userId = j.data.me.userId; session.username = j.data.me.username; session.photo = j.data.me.photo && j.data.me.photo.smallAvatarUrl; saveSession(); }
-      else { session = null; saveSession(); flash = "Session expired. Sign in again."; }
-    } catch {}
+  await CT.retire(KEY, raw => { const t = JSON.parse(raw).token; return t === CT.token() ? null : t; }).catch(() => {});
+  try { await CT.finish(); } catch (e) { flash = e.message; }
+  session = null;
+  const token = CT.token();
+  if (token) {
+    try {
+      const j = await CT.request(`query{me{userId username photo{smallAvatarUrl}}}`);
+      const me = j.data && j.data.me;
+      if (me) session = { token, userId: me.userId, username: me.username, photo: me.photo && me.photo.smallAvatarUrl };
+      else { await CT.signOut(); flash = "Session expired. Sign in again."; }
+    } catch (e) { flash = "Could not reach Castle."; }
   }
   route();
 })();

@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Castle API test</title>
+<style>
+  body{background:#000;color:#fff;font:14px system-ui,sans-serif;margin:0;padding:16px}
+  button,input{font:inherit;border-radius:8px;padding:10px 14px;margin:0 8px 8px 0}
+  button{background:#fff;color:#000;border:0}
+  input{background:#000;color:#fff;border:1px solid #888}
+  pre{white-space:pre-wrap;word-break:break-word}
+  p{color:#888}
+</style>
+<p>Sign in on the <a href="./" style="color:#fff">front page</a> first. Only OK / error codes are shown, never your data or token.</p>
+<input id="uid" placeholder="User ID to test (blank = you)">
+<button id="run">Run test</button>
+<button id="copy">Copy results</button>
+<pre id="out"></pre>
+<script src="auth.js"></script>
+<script>
+const out = document.getElementById("out");
+const log = (s) => out.textContent += s + "\n";
+
+const QUERIES = {
+  me: ["{ me { userId username } }"],
+  profile: ["query($id:ID!){user(userId:$id){userId username followersCount followingCount publicDecksCount about}}", "id"],
+  userLookup: ["query($w:String!){userForLoginInput(who:$w){userId}}", "name"],
+  search: ['{ exploreSearch(text:"a"){ users { userId } } }'],
+  decks: ["query($id:ID!){decksForUser(userId:$id,limit:2){deckId}}", "id"],
+  followers: ["query($id:ID!){connections(userId:$id,connectionType:followedBy,limit:2){users{userId}}}", "id"],
+  playlists: ["query($id:ID!){playlistsForUser(userId:$id,limit:2,filter:public,apiVersion:2){items{playlistId}}}", "id"],
+  passes: ["query($id:ID!){passesForUser(userId:$id){passId}}", "id"],
+  notifications: ["{ notificationsV3(limit:1){ notifications { notificationId } } }"],
+  schema: ['{ __type(name:"User"){ fields { name } } }'],
+};
+
+function verdict(j) {
+  if (j.errors?.length) {
+    const e = j.errors[0];
+    return `${e.extensions?.code || "ERROR"}: ${e.message}`.slice(0, 140);
+  }
+  return j.data && Object.values(j.data).some((v) => v != null) ? "OK" : "empty (null)";
+}
+
+document.getElementById("run").onclick = async () => {
+  out.textContent = "";
+  const token = CT.token();
+  let me = null;
+  if (token) me = (await CT.request("{ me { userId username } }").catch(() => null))?.data?.me;
+  log(`site: ${location.origin}\nsigned in: ${me ? "yes" : "no"}`);
+  const id = document.getElementById("uid").value.trim() || me?.userId;
+  if (!id) log("No user ID: sign in or type one to test profile queries.");
+  for (const [name, [query, needs]] of Object.entries(QUERIES)) {
+    if (needs === "id" && !id) continue;
+    if (needs === "name" && !me) continue;
+    const vars = needs === "id" ? { id } : needs === "name" ? { w: me.username } : {};
+    log(`\n${name}`);
+    for (const [label, t] of [["signed in ", me ? token : null], ["signed out", null]]) {
+      if (label === "signed in " && !t) continue;
+      try { log(`  ${label}: ${verdict(await CT.request(query, vars, t))}`); }
+      catch (e) { log(`  ${label}: ${e.message}`); }
+    }
+  }
+  log("\ndone");
+};
+document.getElementById("copy").onclick = () => navigator.clipboard.writeText(out.textContent);
+</script>
